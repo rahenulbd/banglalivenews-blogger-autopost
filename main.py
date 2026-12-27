@@ -30,8 +30,22 @@ def save_state(state: dict) -> None:
         json.dump(state, f, ensure_ascii=False, indent=2)
 
 
+def load_bundle_secret() -> None:
+    """Support single bundled GitHub secret (BanglaLiveNews) with KEY = VALUE lines."""
+    bundle = os.environ.get("BANGLALIVENEWS_BUNDLE", "")
+    for line in bundle.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key, val = key.strip(), val.strip()
+        if key and val and not os.environ.get(key):
+            os.environ[key] = val
+
+
 def main() -> None:
     load_dotenv()
+    load_bundle_secret()
 
     max_posts = int(os.environ.get("MAX_POSTS_PER_RUN", "1"))
     site_name = os.environ.get("SITE_NAME", "বাংলা লাইভ নিউজ")
