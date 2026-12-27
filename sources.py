@@ -140,20 +140,56 @@ def is_excluded_content(url: str, title: str, extra_text: str = "") -> tuple[boo
     return False, ""
 
 
+def extract_clean_article_image(soup: BeautifulSoup, page_url: str) -> str:
+    """Prefer clean unbranded in-article photo over og:image (which often has competitor banners)."""
+    from urllib.parse import urljoin
+
+    skip_tokens = (
+        "logo", "icon", "avatar", "banner", "og-image", "og_image", "share",
+        "watermark", "placeholder", "default", "ads", "advert", "pixel",
+        "gravatar", "emoji", "sprite", "svg", "gif", "1x1", "badge",
+    )
+
+    containers = (
+        soup.select("article img, figure img, .featured-image img, .news-image img, .details-image img, .post-thumbnail img, main img")
+        or soup.find_all("img")
+    )
+    for img in containers:
+        src = (
+            img.get("data-src")
+            or img.get("data-lazy-src")
+            or img.get("data-original")
+            or img.get("src")
+            or ""
+        ).strip()
+        if not src or src.startswith("data:"):
+            continue
+        full_src = urljoin(page_url, html.unescape(src))
+        low = full_src.lower()
+        if any(tok in low for tok in skip_tokens):
+            continue
+        w = img.get("width")
+        if w and str(w).isdigit() and int(w) < 350:
+            continue
+        if any(ext in low for ext in (".jpg", ".jpeg", ".png", ".webp")):
+            return full_src
+
+    meta_img = soup.find("meta", property="og:image") or soup.find("meta", attrs={"name": "twitter:image"})
+    if meta_img and meta_img.get("content"):
+        return html.unescape(meta_img["content"]).strip()
+    return ""
+
+
 def extract_article_details(url: str) -> dict:
-    """Fetch article text, OpenGraph image, and section/tag metadata from the source page."""
+    """Fetch article text, clean unbranded photo, and section/tag metadata from the source page."""
     try:
         resp = requests.get(url, headers=HEADERS, timeout=20, allow_redirects=True)
         resp.raise_for_status()
         final_url = resp.url
         soup = BeautifulSoup(resp.text, "html.parser")
 
-        og_img = ""
-        meta_img = soup.find("meta", property="og:image") or soup.find("meta", attrs={"name": "twitter:image"})
-        if meta_img and meta_img.get("content"):
-            og_img = html.unescape(meta_img["content"]).strip()
+        clean_img = extract_clean_article_image(soup, final_url)
 
-        # Check section/article metadata for opinion/column/investigation tags
         meta_section = ""
         for prop in ("article:section", "article:tag", "news_keywords"):
             tag = soup.find("meta", property=prop) or soup.find("meta", attrs={"name": prop})
@@ -169,7 +205,7 @@ def extract_article_details(url: str) -> dict:
         body_text = "\n\n".join(paragraphs[:18])
         return {
             "final_url": final_url,
-            "image_url": og_img,
+            "image_url": clean_img,
             "body_text": body_text,
             "meta_section": meta_section.strip(),
         }
