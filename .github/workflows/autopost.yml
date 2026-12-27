@@ -2,10 +2,11 @@ name: Bangla Live News — Blogger & Facebook AutoPost
 
 on:
   schedule:
-    # 8:00 AM - 12:00 AM Bangladesh Time (02:00 - 17:59 UTC): every 10 minutes
-    - cron: '*/10 2-17 * * *'
-    # 12:00 AM - 8:00 AM Bangladesh Time (18:00 - 01:59 UTC): every 1 hour
-    - cron: '0 18-23,0-1 * * *'
+    # Peak hours 10:00 AM - 10:00 PM Bangladesh Time (04:00 - 15:59 UTC): every 20 minutes (36 posts)
+    - cron: '*/20 4-15 * * *'
+    # Off-peak 10:00 PM - 10:00 AM Bangladesh Time (16:00 - 03:59 UTC): every 2 hours (6 posts)
+    # Total: 42 posts/day (safely inside Blogger's ~50/day API limit)
+    - cron: '0 16,18,20,22,0,2 * * *'
   workflow_dispatch:
     inputs:
       max_posts:
