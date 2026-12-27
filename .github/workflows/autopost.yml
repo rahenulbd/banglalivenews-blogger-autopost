@@ -2,14 +2,20 @@ name: Bangla Live News — Blogger & Facebook AutoPost
 
 on:
   schedule:
-    # Runs every 2 hours (12 fresh quality posts/day, safe for Blogger)
-    - cron: '15 */2 * * *'
+    # 8:00 AM - 12:00 AM Bangladesh Time (02:00 - 17:59 UTC): every 10 minutes
+    - cron: '*/10 2-17 * * *'
+    # 12:00 AM - 8:00 AM Bangladesh Time (18:00 - 01:59 UTC): every 1 hour
+    - cron: '0 18-23,0-1 * * *'
   workflow_dispatch:
     inputs:
       max_posts:
         description: 'Number of news posts to publish in this run'
         required: false
         default: '1'
+
+concurrency:
+  group: bln-autopost
+  cancel-in-progress: false
 
 permissions:
   contents: write
