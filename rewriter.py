@@ -52,7 +52,7 @@ def rewrite_news_article(original_title: str, source_text: str) -> dict:
 শুধুমাত্র বৈধ JSON রিটার্ন করুন।"""
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-flash-latest",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
