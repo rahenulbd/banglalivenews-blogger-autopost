@@ -1,0 +1,65 @@
+name: Bangla Live News — Blogger & Facebook AutoPost
+
+on:
+  schedule:
+    # Runs every 2 hours (12 fresh quality posts/day, safe for Blogger)
+    - cron: '15 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      max_posts:
+        description: 'Number of news posts to publish in this run'
+        required: false
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  autopost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Install Playwright Chromium & Bengali fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core fonts-beng
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Run Auto-Publisher (Blogger + Style 2 Photocard + Facebook)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
+          BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+          BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+          BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
+          SITE_DOMAIN: banglalivenews.com
+          SITE_NAME: বাংলা লাইভ নিউজ
+          MAX_POSTS_PER_RUN: ${{ github.event.inputs.max_posts || '1' }}
+        run: |
+          python main.py
+
+      - name: Save published history state
+        run: |
+          git config --local user.name "BanglaLiveNews Bot"
+          git config --local user.email "bot@banglalivenews.com"
+          git add state/published.json
+          git diff --staged --quiet || git commit -m "chore: update published news history"
+          git push
